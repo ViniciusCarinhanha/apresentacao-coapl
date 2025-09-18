@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia Interativo da Legislação Eleitoral 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <!-- Chosen Palette: Warm Neutral -->
+    <!-- Application Structure Plan: A hybrid dashboard/thematic structure. The main interactive feature is a top-level timeline chart (Gantt-style) visualizing the prohibition periods for all rules. Clicking on a category or the timeline filters the content cards below. Below the interactive elements, rules are organized into five thematic sections (Publicidade, Obras, etc.) for traditional browsing. This structure was chosen because the most critical aspect of the source material is its time-sensitivity; the interactive timeline makes this complex temporal information immediately accessible and explorable, turning a static guide into a practical decision-making tool. -->
+    <!-- Visualization & Content Choices: 1. Main Timeline: Goal=Change/Organize, Viz=Gantt-style horizontal bar chart, Interaction=Click to filter content, Justification=Best way to visualize time-based rules, Library=Chart.js (Canvas). 2. Rule Details: Goal=Inform, Viz=Styled HTML cards with icons (Unicode), Interaction=Dynamically filtered (shown/hidden/dimmed) by timeline and category buttons, Justification=Breaks down complex info into scannable chunks, Library=None (HTML/Tailwind/JS). -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 600px; /* Aumentado para dar mais espaço */
+            max-height: 80vh;
+        }
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 500px; /* Aumentado também para mobile */
+            }
+        }
+        .rule-card {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+        .filtered-out {
+            opacity: 0.2;
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-2">Guia Interativo da Legislação Eleitoral</h1>
+            <p class="text-lg text-slate-600">Explore as principais condutas vedadas aos agentes públicos no ano eleitoral de 2026.</p>
+        </header>
+
+        <main>
+            <section id="interactive-timeline" class="mb-10 p-6 bg-white rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-bold text-center mb-4">Linha do Tempo das Vedações</h2>
+                <p class="text-center text-slate-600 mb-6">Esta linha do tempo visualiza os períodos de vigência das principais proibições. Passe o mouse sobre as barras para ver os detalhes e clique para filtrar as regras abaixo. Use o botão "Limpar Filtro" para ver todas as regras novamente.</p>
+                <div class="chart-container">
+                    <canvas id="timelineChart"></canvas>
+                </div>
+                 <div class="text-center mt-4">
+                    <button id="clearTimelineFilter" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300">Limpar Filtro da Linha do Tempo</button>
+                </div>
+            </section>
+
+             <section id="table-timeline" class="mb-10 p-6 bg-white rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-bold text-center mb-6">Calendário Resumido das Vedações</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-100">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Data de Início</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Vedação</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-slate-200">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            
+            <section id="filters" class="mb-10 p-6 bg-white rounded-2xl shadow-lg">
+                 <h2 class="text-2xl font-bold text-center mb-4">Navegue por Categoria</h2>
+                 <p class="text-center text-slate-600 mb-6">Selecione uma categoria para visualizar rapidamente todas as regras relacionadas a um tema específico. A linha do tempo acima também será destacada.</p>
+                 <div class="flex flex-wrap justify-center gap-2 md:gap-4">
+                     <button data-filter="all" class="filter-btn bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300">Todas as Categorias</button>
+                     <button data-filter="publicidade" class="filter-btn bg-white border border-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg hover:bg-slate-100 transition duration-300">📢 Publicidade</button>
+                     <button data-filter="obras" class="filter-btn bg-white border border-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg hover:bg-slate-100 transition duration-300">🏗️ Obras e Inaugurações</button>
+                     <button data-filter="bens" class="filter-btn bg-white border border-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg hover:bg-slate-100 transition duration-300">🏛️ Bens e Serviços</button>
+                     <button data-filter="servidores" class="filter-btn bg-white border border-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg hover:bg-slate-100 transition duration-300">👥 Servidores e RH</button>
+                     <button data-filter="fiscal" class="filter-btn bg-white border border-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg hover:bg-slate-100 transition duration-300">💰 Responsabilidade Fiscal</button>
+                     <button data-filter="convenios" class="filter-btn bg-white border border-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg hover:bg-slate-100 transition duration-300">🤝 Convênios</button>
+                 </div>
+            </section>
+            
+            <h2 class="text-3xl font-bold text-center mb-8 text-slate-800">Detalhes das Vedações por Categoria</h2>
+            <div id="rules-container" class="space-y-4">
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        const rulesData = [
+            {
+                category: 'publicidade',
+                title: '1.1. Veiculação de Publicidade do Governo',
+                prohibition: 'Autorizar e veicular publicidade de atos, programas, obras e serviços do governo.',
+                period: 'Nos 3 meses antes da eleição (a partir de 2 de julho).',
+                startDate: '2026-07-02',
+                endDate: '2026-10-30',
+                exceptions: 'Casos de urgência autorizados pela Justiça Eleitoral; Propaganda de produtos de empresas públicas em mercado concorrencial; Atos oficiais no Diário Oficial; Entrevistas na imprensa.',
+                attention: 'A simples veiculação no período proibido já é irregular, mesmo que o contrato seja anterior.',
+                permanent: false
+            },
+            {
+                category: 'publicidade',
+                title: '1.2. Uso Promocional da Publicidade',
+                prohibition: 'Usar nomes, símbolos, slogans ou imagens que caracterizem promoção pessoal de autoridades ou servidores públicos.',
+                period: 'Permanente (vale o tempo todo).',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'A publicidade deve ser estritamente informativa, educativa ou de orientação social.',
+                permanent: true
+            },
+            {
+                category: 'publicidade',
+                title: '1.3. Aumento de Gastos com Publicidade',
+                prohibition: 'Gastar com publicidade mais do que a média dos gastos realizados no mesmo período dos três anos anteriores.',
+                period: 'De 1º de janeiro a 30 de junho.',
+                startDate: '2026-01-01',
+                endDate: '2026-06-30',
+                exceptions: 'N/A',
+                attention: 'O objetivo é impedir o uso da máquina pública para influenciar a eleição.',
+                permanent: false
+            },
+            {
+                category: 'publicidade',
+                title: '1.4. Propaganda em Sites do Governo',
+                prohibition: 'Veicular propaganda eleitoral em sites oficiais ou hospedados por órgãos públicos, mesmo que de graça.',
+                period: 'Permanente (a partir de 1º de janeiro).',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'Inclui a colocação de links que direcionem para páginas de candidatos.',
+                permanent: true
+            },
+            {
+                category: 'publicidade',
+                title: '1.5. Pronunciamento em Rádio e TV',
+                prohibition: 'Fazer pronunciamento em cadeia de rádio e televisão fora do horário eleitoral gratuito.',
+                period: 'A partir de 2 de julho.',
+                startDate: '2026-07-02',
+                endDate: '2026-10-30',
+                exceptions: 'Assuntos urgentes, relevantes e característicos da função de governo, com autorização prévia da Justiça Eleitoral.',
+                attention: 'A exceção é avaliada de forma rigorosa pela Justiça.',
+                permanent: false
+            },
+            {
+                category: 'obras',
+                title: '2.1. Participação de Candidatos em Inaugurações',
+                prohibition: 'A presença de qualquer candidato em inaugurações de obras públicas.',
+                period: 'Nos 3 meses antes da eleição (a partir de 2 de julho).',
+                startDate: '2026-07-02',
+                endDate: '2026-10-30',
+                exceptions: 'N/A',
+                attention: 'A simples presença física do candidato, mesmo sem discurso, já caracteriza a infração.',
+                permanent: false
+            },
+            {
+                category: 'obras',
+                title: '2.2. Contratação de Shows Artísticos',
+                prohibition: 'Contratar shows artísticos pagos com recursos públicos para serem realizados em inaugurações.',
+                period: 'Nos 3 meses antes da eleição (a partir de 2 de julho).',
+                startDate: '2026-07-02',
+                endDate: '2026-10-30',
+                exceptions: 'N/A',
+                attention: 'Aplica-se a inaugurações de obras públicas.',
+                permanent: false
+            },
+            {
+                category: 'bens',
+                title: '3.1. Uso de Bens Públicos em Campanhas',
+                prohibition: 'Ceder ou usar bens da administração pública (veículos, prédios, equipamentos) em benefício de candidato, partido ou coligação.',
+                period: 'Permanente.',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'Cessão de local para convenção partidária; Uso da residência oficial por governante candidato à reeleição para reuniões não-públicas.',
+                attention: 'É proibido colocar propaganda (faixas, cartazes) em qualquer bem público.',
+                permanent: true
+            },
+            {
+                category: 'bens',
+                title: '3.2. Uso de Materiais e Serviços do Governo',
+                prohibition: 'Usar materiais ou serviços pagos pelo governo para fins eleitorais (e-mails, telefones, impressoras).',
+                period: 'Permanente.',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'O uso deve se ater estritamente às atividades funcionais.',
+                permanent: true
+            },
+            {
+                category: 'bens',
+                title: '3.3. Distribuição Gratuita de Bens e Benefícios',
+                prohibition: 'A distribuição gratuita de bens, valores ou benefícios por parte da administração pública.',
+                period: 'Durante todo o ano eleitoral (1º de janeiro a 31 de dezembro).',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'Programas sociais já em execução no ano anterior; Situações de calamidade pública e emergência.',
+                attention: 'Mesmo nos casos permitidos, é proibido o uso promocional para favorecer candidatos.',
+                permanent: false
+            },
+            {
+                category: 'bens',
+                title: '3.4. Uso Promocional de Distribuição de Bens',
+                prohibition: 'Fazer ou permitir uso promocional da distribuição gratuita de bens e serviços de caráter social custeados pelo Poder Público, em favor de candidato, partido ou coligação.',
+                period: 'Permanente.',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'Aplica-se mesmo quando a distribuição do bem ou serviço é legal (ex: programas sociais). O foco é coibir o marketing eleitoral.',
+                permanent: true
+            },
+            {
+                category: 'servidores',
+                title: '4.1. Atuação de Servidores em Campanhas',
+                prohibition: 'Ceder servidor público ou usar seus serviços para trabalhar em comitês de campanha durante o horário de expediente.',
+                period: 'Permanente.',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'Participação fora do horário de trabalho, em licença ou durante as férias.',
+                attention: 'A regra busca impedir o uso da força de trabalho do estado em benefício de campanhas.',
+                permanent: true
+            },
+            {
+                category: 'servidores',
+                title: '4.2. Atos de Gestão de Pessoal',
+                prohibition: 'Nomear, contratar, demitir sem justa causa, remover ou transferir servidores públicos.',
+                period: 'A partir de 2 de julho até a posse dos eleitos.',
+                startDate: '2026-07-02',
+                endDate: '2027-01-01',
+                exceptions: 'Nomeação/exoneração de cargos de confiança; Nomeação de aprovados em concursos homologados antes de 2 de julho; Contratação para serviços públicos essenciais.',
+                attention: 'A proibição visa coibir o uso da máquina administrativa com fins eleitorais.',
+                permanent: false
+            },
+            {
+                category: 'servidores',
+                title: '4.3. Revisão Salarial dos Servidores',
+                prohibition: 'Conceder revisão geral da remuneração que seja superior à recomposição da inflação do ano.',
+                period: 'A partir de 5 de abril até a posse dos eleitos.',
+                startDate: '2026-04-05',
+                endDate: '2027-01-01',
+                exceptions: 'N/A',
+                attention: 'Permitido apenas o reajuste para corrigir a inflação, proibindo aumentos reais.',
+                permanent: false
+            },
+            {
+                category: 'fiscal',
+                title: '5.1. Aumento da Despesa com Pessoal',
+                prohibition: 'Criar ou aprovar qualquer ato que resulte em aumento da despesa com pessoal.',
+                period: 'Nos 180 dias anteriores ao final do mandato (a partir de 4 de julho).',
+                startDate: '2026-07-04',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'Impede que o governante atual deixe um aumento de despesas permanente para o sucessor.',
+                permanent: false
+            },
+            {
+                category: 'fiscal',
+                title: '5.2. Operações de Crédito por Antecipação de Receita',
+                prohibition: 'Realizar operações de crédito por antecipação de receita orçamentária (ARO).',
+                period: 'Durante todo o último ano do mandato.',
+                startDate: '2026-01-01',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'Visa proteger a saúde financeira da gestão seguinte.',
+                permanent: false
+            },
+            {
+                category: 'fiscal',
+                title: '5.3. Realização de Despesas sem Caixa',
+                prohibition: 'Contrair despesa que não possa ser paga no mesmo ano, ou que deixe parcelas para o ano seguinte sem dinheiro em caixa para cobri-las.',
+                period: 'Nos últimos 2 quadrimestres do mandato (a partir de 1º de maio).',
+                startDate: '2026-05-01',
+                endDate: '2026-12-31',
+                exceptions: 'N/A',
+                attention: 'É a chamada "regra de ouro" para o fim de mandato, evitando endividamento irresponsável.',
+                permanent: false
+            },
+            {
+                category: 'convenios',
+                title: '6.1. Transferência de Recursos (Convênios)',
+                prohibition: 'Realizar "transferência voluntária" de recursos para outros municípios ou receber da União.',
+                period: 'Nos 3 meses antes da eleição (a partir de 2 de julho).',
+                startDate: '2026-07-02',
+                endDate: '2026-10-30',
+                exceptions: 'Para obras ou serviços já em andamento, com cronograma definido antes do período proibido.',
+                attention: 'Transferência voluntária é aquela não obrigatória por lei ou Constituição.',
+                permanent: false
+            }
+        ];
+
+        const categoryColors = {
+            publicidade: 'rgba(59, 130, 246, 0.7)',
+            obras: 'rgba(239, 68, 68, 0.7)',
+            bens: 'rgba(249, 115, 22, 0.7)',
+            servidores: 'rgba(16, 185, 129, 0.7)',
+            fiscal: 'rgba(139, 92, 246, 0.7)',
+            convenios: 'rgba(234, 179, 8, 0.7)'
+        };
+
+        const categoryHoverColors = {
+            publicidade: 'rgba(59, 130, 246, 1)',
+            obras: 'rgba(239, 68, 68, 1)',
+            bens: 'rgba(249, 115, 22, 1)',
+            servidores: 'rgba(16, 185, 129, 1)',
+            fiscal: 'rgba(139, 92, 246, 1)',
+            convenios: 'rgba(234, 179, 8, 1)'
+        };
+        
+        const categoryLabels = {
+             publicidade: 'Publicidade',
+             obras: 'Obras e Inaugurações',
+             bens: 'Bens e Serviços',
+             servidores: 'Servidores e RH',
+             fiscal: 'Responsabilidade Fiscal',
+             convenios: 'Convênios'
+        }
+
+        const rulesContainer = document.getElementById('rules-container');
+        let timelineChart;
+        let activeCategoryFilter = 'all';
+
+        function createRuleCard(rule) {
+            const permanentTag = rule.permanent 
+                ? `<span class="bg-red-100 text-red-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">VEDAÇÃO PERMANENTE</span>` 
+                : '';
+
+            return `
+                <div id="rule-${rule.category}-${rule.title.split(' ')[0]}" class="rule-card bg-white p-6 rounded-2xl shadow-lg border-l-4" style="border-color: ${categoryColors[rule.category]};" data-category="${rule.category}" data-start="${rule.startDate}" data-end="${rule.endDate}">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                        <h3 class="text-xl font-bold text-slate-900">${rule.title}</h3>
+                        ${permanentTag}
+                    </div>
+                    <div class="space-y-3 text-slate-700">
+                        <p><strong class="font-semibold">🚫 Proibição:</strong> ${rule.prohibition}</p>
+                        <p><strong class="font-semibold">🗓️ Período:</strong> ${rule.period}</p>
+                        <p><strong class="font-semibold">✅ Exceções:</strong> ${rule.exceptions}</p>
+                        <p class="mt-2 p-3 bg-amber-50 border-l-4 border-amber-400 text-amber-800 rounded-r-lg"><strong class="font-semibold">⚠️ Ponto de Atenção:</strong> ${rule.attention}</p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderAllRules() {
+            const categories = Object.keys(categoryLabels);
+            let html = '';
+            
+            categories.forEach(category => {
+                const categoryRules = rulesData.filter(rule => rule.category === category);
+                if (categoryRules.length > 0) {
+                    html += `<h2 id="category-header-${category}" class="text-2xl font-bold text-slate-800 border-b-2 pb-2 mt-10" style="border-color: ${categoryColors[category]};">${categoryLabels[category]}</h2>`;
+                    html += '<div class="space-y-4 mt-4">';
+                    categoryRules.forEach(rule => {
+                        html += createRuleCard(rule);
+                    });
+                    html += '</div>';
+                }
+            });
+            rulesContainer.innerHTML = html;
+        }
+        
+        function renderTableTimeline() {
+            const tableBody = document.querySelector('#table-timeline tbody');
+            const timeBasedRules = rulesData
+                .filter(rule => !rule.permanent && rule.startDate !== '2026-01-01')
+                .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+            
+            const uniqueDates = [...new Set(timeBasedRules.map(rule => rule.startDate))];
+
+            let html = '';
+            uniqueDates.forEach(dateStr => {
+                const rulesForDate = timeBasedRules.filter(r => r.startDate === dateStr);
+                const date = new Date(dateStr + 'T00:00:00');
+                const formattedDate = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+
+                const rulesHtml = rulesForDate.map(rule => `<li class="ml-4 list-disc">${rule.title.split('. ')[1]}</li>`).join('');
+
+                html += `
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">${formattedDate}</td>
+                        <td class="px-6 py-4 text-sm text-slate-500"><ul>${rulesHtml}</ul></td>
+                    </tr>
+                `;
+            });
+            tableBody.innerHTML = html;
+        }
+        
+        function applyFilters() {
+            const cards = document.querySelectorAll('.rule-card');
+            cards.forEach(card => {
+                const categoryMatch = activeCategoryFilter === 'all' || card.dataset.category === activeCategoryFilter;
+                
+                if (categoryMatch) {
+                    card.classList.remove('filtered-out');
+                } else {
+                    card.classList.add('filtered-out');
+                }
+            });
+             const headers = document.querySelectorAll('#rules-container h2');
+            headers.forEach(header => {
+                 const category = header.id.replace('category-header-', '');
+                 const categoryMatch = activeCategoryFilter === 'all' || category === activeCategoryFilter;
+                 if(categoryMatch) {
+                     header.classList.remove('hidden');
+                 } else {
+                     header.classList.add('hidden');
+                 }
+            });
+        }
+
+
+        function setupTimeline() {
+            const ctx = document.getElementById('timelineChart').getContext('2d');
+            const data = {
+                labels: rulesData.map(r => r.title),
+                datasets: [{
+                    label: 'Período de Vedação',
+                    data: rulesData.map(r => [r.startDate, r.endDate]),
+                    backgroundColor: rulesData.map(r => categoryColors[r.category]),
+                    borderColor: rulesData.map(r => categoryHoverColors[r.category]),
+                    borderWidth: 1,
+                    barPercentage: 0.8,
+                    categoryPercentage: 0.9,
+                    borderSkipped: false,
+                }]
+            };
+
+            timelineChart = new Chart(ctx, {
+                type: 'bar',
+                data: data,
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                unit: 'month',
+                                tooltipFormat: 'dd MMM yyyy',
+                                displayFormats: {
+                                    month: 'MMM yyyy'
+                                }
+                            },
+                            min: '2026-01-01',
+                            max: '2027-01-10',
+                            title: {
+                                display: true,
+                                text: 'Ano de 2026'
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                autoSkip: false,
+                                callback: function(value, index, values) {
+                                    const label = this.getLabelForValue(value);
+                                    return label.length > 35 ? label.substring(0, 35) + '...' : label;
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: function(context) {
+                                    return context[0].label;
+                                },
+                                label: function(context) {
+                                    const rule = rulesData[context.dataIndex];
+                                    return `Período: ${rule.period}`;
+                                }
+                            }
+                        }
+                    },
+                    onClick: (event, elements) => {
+                        if (elements.length > 0) {
+                            const elementIndex = elements[0].index;
+                            const clickedRule = rulesData[elementIndex];
+                            
+                            const ruleCardId = `rule-${clickedRule.category}-${clickedRule.title.split(' ')[0]}`;
+                            const ruleCard = document.getElementById(ruleCardId);
+
+                            document.querySelectorAll('.rule-card').forEach(c => c.classList.add('filtered-out'));
+                            document.querySelectorAll('#rules-container h2').forEach(h => h.classList.add('hidden'));
+
+                            if(ruleCard) {
+                                const header = document.getElementById(`category-header-${clickedRule.category}`);
+                                if(header) header.classList.remove('hidden');
+                                ruleCard.classList.remove('filtered-out');
+                                ruleCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function highlightTimelineCategory(category) {
+            if (!timelineChart) return;
+            
+            const backgroundColors = timelineChart.data.datasets[0].data.map((_, index) => {
+                const rule = rulesData[index];
+                if(category === 'all' || rule.category === category) {
+                    return categoryColors[rule.category].replace('0.7', '1');
+                }
+                return categoryColors[rule.category].replace('0.7', '0.2');
+            });
+
+            timelineChart.data.datasets[0].backgroundColor = backgroundColors;
+            timelineChart.update();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderAllRules();
+            renderTableTimeline();
+            setupTimeline();
+
+            const filterButtons = document.querySelectorAll('.filter-btn');
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    activeCategoryFilter = button.dataset.filter;
+                    
+                    filterButtons.forEach(btn => {
+                        btn.classList.remove('bg-blue-600', 'text-white');
+                        btn.classList.add('bg-white', 'border', 'border-slate-300', 'text-slate-700');
+                    });
+                    
+                    button.classList.add('bg-blue-600', 'text-white');
+                    button.classList.remove('bg-white', 'border', 'border-slate-300', 'text-slate-700');
+                    
+                    applyFilters();
+                    highlightTimelineCategory(activeCategoryFilter);
+                    
+                    if (activeCategoryFilter !== 'all') {
+                        const header = document.getElementById(`category-header-${activeCategoryFilter}`);
+                        if(header) {
+                            header.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    } else {
+                         window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                });
+            });
+            
+            document.getElementById('clearTimelineFilter').addEventListener('click', () => {
+                document.querySelectorAll('.rule-card').forEach(c => c.classList.remove('filtered-out'));
+                document.querySelectorAll('#rules-container h2').forEach(h => h.classList.remove('hidden'));
+            });
+        });
+
+    </script>
+
+</body>
+</html>
+
+
+
